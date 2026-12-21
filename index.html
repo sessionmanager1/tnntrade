@@ -77,12 +77,12 @@ nav.bar div{display:flex;width:100%;max-width:480px}nav.bar button{flex:1;paddin
 <div id="run"><span id="rt"></span><button onclick="stopAuto('Stopped manually')">Stop</button></div></div>
 <div class="tr"><button class="t1" id="b1"></button><button class="t2" id="b2"></button></div>
 </div>
-<nav class="bar"><div><button onclick="openChat()"><span>💬</span>Live Chat</button><button onclick="openPos()"><span>🕘</span>Positions<i class="dot" id="pc" style="top:4px;right:30%"></i></button></div></nav>
+<nav class="bar"><div><button onclick="openChat()"><span>💬</span>Live Chat</button><button onclick="openAI()"><span>✨</span>AI</button><button onclick="openPos()"><span>🕘</span>Positions<i class="dot" id="pc" style="top:4px;right:30%"></i></button></div></nav>
 <div id="ov" onclick="closeSheet()"></div><div id="sheet"></div><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],usd=n=>'$'+Number(n).toFixed(2),RATE=129;
 const MKS={v10:['Volatility 10 (1s) Index',.6,6100],v15:['Volatility 15 (1s) Index',.9,184518],v25:['Volatility 25 (1s) Index',1.4,2480],v50:['Volatility 50 (1s) Index',2,512],v100:['Volatility 100 (1s) Index',3,1250]};
-let S={bal:10000,closed:[],hist:[],notes:[],theme:'auto',sound:true,name:'Pop',ref:'TNN'+Math.random().toString(36).slice(2,7).toUpperCase()};
+let S={bal:10000,closed:[],hist:[],notes:[],theme:'auto',sound:true,name:'Pop',acct:'demo',other:{bal:0,closed:[],hist:[]},ref:'TNN'+Math.random().toString(36).slice(2,7).toUpperCase()};
 try{Object.assign(S,JSON.parse(localStorage.getItem('tnn')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('tnn',JSON.stringify(S))}catch(e){}};
 let tab='eo',auto=0,sel=5,stake=10,mk='v15',pts=[],digs=[],open=[],uid=0,run=null,posTab='open',chat=[{a:1,t:'Hi, this is demo support. How can I help?'}];
@@ -109,7 +109,7 @@ function tick(){const prev=pts.at(-1),p=step(prev),d=rd(p);pts.push(p);pts.shift
  $('#px').textContent=p.toFixed(2);const c=p-prev,e=$('#chg');e.textContent=(c>=0?'+':'')+c.toFixed(2);e.className=c>=0?'up':'dn';
  const rest=[];open.forEach(o=>{o.mk==mk||o.mk?0:0;settle(o,d)});open=[];
  if(run&&!open.length)buy(run.type,run.stake,run.b,true);
- renderDigits();draw();renderPc()}
+ aiStep();renderDigits();draw();renderPc()}
 function settle(o,d){const w=wins(o.type,o.b,d),pl=w?o.pay-o.stake:-o.stake;if(w)S.bal+=o.pay;
  S.closed.unshift({...o,d,w,pl,ct:Date.now()});S.closed=S.closed.slice(0,100);renderBal();
  if(o.auto&&run){run.pl+=pl;run.stake=w?run.base:+(run.stake*run.mult).toFixed(2);run.n++;
@@ -123,7 +123,7 @@ function startAuto(type){if(run)return toast('Auto trading already running');
  $('#run').style.display='flex';$('#rt').textContent='Auto · starting';note('Auto trading started: '+label(type,sel));buy(type,stake,sel,true)}
 function stopAuto(why){if(!run)return;const r=run;run=null;$('#run').style.display='none';toast(why+` · P/L ${r.pl>=0?'+':''}${r.pl.toFixed(2)}`,'ok');note(`Auto stopped (${why}). ${r.n} trades, P/L ${r.pl>=0?'+':''}${usd(r.pl)}`)}
 // render
-function renderBal(){$('#bal').textContent=usd(S.bal)}
+function renderBal(){const r=S.acct=='real';$('#bal').textContent=(r?'R ':'D ')+usd(S.bal);$('.demo').textContent=r?'Real account · test mode · no real money moves':'Demo account · virtual funds · simulated market'}
 function renderPc(){const e=$('#pc');e.style.display=open.length?'grid':'none';e.textContent=open.length}
 function renderDigits(){const c=Array(10).fill(0);digs.forEach(d=>c[d]++);const mx=Math.max(...c),mn=Math.min(...c),cur=digs.at(-1);
  $('#dg').innerHTML=c.map((n,i)=>`<div><button class="${i==cur?'cur':''} ${n==mx?'hi':''} ${n==mn&&n!=mx?'lo':''} ${tab!='eo'&&i==sel?'sel':''}" onclick="pick(${i})">${i}</button><i>${n}.0%</i></div>`).join('')}
@@ -152,39 +152,44 @@ function sheet(title,html,side){const s=$('#sheet');s.className='on'+(side?' sid
 function closeSheet(){$('#sheet').className='';$('#ov').classList.remove('on')}
 function openMenu(){const it=[['⬇','Deposit','openDeposit()'],['⬆','Withdraw','openWithdraw()'],['🕘','History','posTab=`hist`;openPos()'],['📖','How to Trade','openHow()'],['✨','Refer & Earn','openRefer()'],['👤','Account','openAccount()'],['💬','Live Chat','openChat()']];
  sheet('Menu',it.map(i=>`<button class="mi" onclick="${i[2]}"><span>${i[0]}</span>${i[1]}</button>`).join('')+`<button class="mi dn" onclick="logout()"><span>↪</span>Log Out</button>`,1)}
-function logout(){try{localStorage.removeItem('tnn')}catch(e){}S.bal=10000;S.closed=[];S.hist=[];S.notes=[];save();renderBal();dot();closeSheet();toast('Signed out. Demo reset.')}
+function logout(){try{localStorage.removeItem('tnn')}catch(e){}S.acct='demo';S.other={bal:0,closed:[],hist:[]};S.bal=10000;S.closed=[];S.hist=[];S.notes=[];save();renderBal();dot();closeSheet();toast('Signed out. Demo reset.')}
 function openNotes(){S.notes.forEach(n=>n.r=1);save();const h=S.notes.length?S.notes.map(n=>`<div class="row"><span>${n.m}</span><span class="m">${tm(n.t)}</span></div>`).join(''):'<p class="m">No notifications yet. Trade results and deposits show up here.</p>';sheet('Notifications',h);dot()}
 function openPos(){const r=()=>{const o=posTab=='open'?open.map(p=>`<div class="row"><span>${label(p.type,p.b)}<br><span class="m">Stake ${usd(p.stake)} · waiting for next tick</span></span><span>${usd(p.pay)}</span></div>`):posTab=='closed'?S.closed.map(p=>`<div class="row"><span>${label(p.type,p.b)}<br><span class="m">${tm(p.ct)} · digit ${p.d}</span></span><span class="${p.w?'up':'dn'}">${p.pl>=0?'+':'−'}${usd(Math.abs(p.pl))}</span></div>`):S.hist.map(p=>`<div class="row"><span>${p.k}<br><span class="m">${tm(p.t)}</span></span><span>${usd(p.a)}</span></div>`);
  const w=S.closed.filter(x=>x.w).length,pl=S.closed.reduce((a,x)=>a+x.pl,0);
  return `<div class="seg">${['open','closed','hist'].map(k=>`<button class="${k==posTab?'on':''}" onclick="posTab='${k}';openPos()">${{open:'Open ('+open.length+')',closed:'Closed ('+S.closed.length+')',hist:'History'}[k]}</button>`).join('')}</div>${o.length?o.join(''):'<p class="m" style="text-align:center;padding:30px 0">Nothing here yet.</p>'}<div class="row"><span>Session</span><span>${S.closed.length} trades (${w}W / ${S.closed.length-w}L)</span></div><div class="row"><span>Session P/L</span><span class="${pl>=0?'up':'dn'}">${pl>=0?'+':'−'}${usd(Math.abs(pl))}</span></div>`};sheet('Positions',r())}
-function openDeposit(){sheet('Deposit',`<p class="m">Adds virtual funds through a simulated M-Pesa STK push.</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX"><label>Email (for your receipt)</label><input id="em" type="email" placeholder="you@example.com"><label>Amount (USD)</label><input id="am" type="number" min="1" value="10" oninput="$('#kes').textContent='≈ KES '+(this.value*${RATE}).toLocaleString()"><div class="m" id="kes">≈ KES ${10*RATE}</div><button class="pri" onclick="stk('Deposit')">Send STK push</button><div class="m" id="st"></div>`)}
+function openDeposit(){sheet('Deposit',`<p class="m">${S.acct=='real'?'Real account in test mode: nothing is charged.':'Adds virtual funds through a simulated M-Pesa STK push.'}</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX"><label>Amount (USD)</label><input id="am" type="number" min="1" value="10" oninput="$('#kes').textContent='≈ KES '+(this.value*${RATE}).toLocaleString()"><div class="m" id="kes">≈ KES ${10*RATE}</div><button class="pri" onclick="stk('Deposit')">Send STK push</button><div class="m" id="st"></div>`)}
 function openWithdraw(){sheet('Withdraw',`<p class="m">Available: ${usd(S.bal)}. Simulated payout to M-Pesa.</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX"><label>Amount (USD)</label><input id="am" type="number" min="1" value="10"><button class="pri" onclick="stk('Withdraw')">Withdraw</button><div class="m" id="st"></div>`)}
 function stk(kind){const ph=$('#ph').value.replace(/[\s+-]/g,''),a=parseFloat($('#am').value),st=$('#st');
  if(!/^(254|0)?[17]\d{8}$/.test(ph)){st.textContent='Enter a valid Safaricom number, e.g. 0712 345 678.';return}
  if(!(a>=1)){st.textContent='Minimum amount is $1.';return}
  if(kind=='Withdraw'&&a>S.bal){st.textContent='Amount is more than your balance.';return}
- if(kind=='Deposit')return realDeposit(ph,a,st);
+ // TODO: replace this simulation with a backend call to the M-Pesa Daraja STK push API
  st.textContent=kind=='Deposit'?'Sending STK push to your phone…':'Processing withdrawal…';
  setTimeout(()=>{if(kind=='Deposit')st.textContent='Enter your M-Pesa PIN on your phone…';setTimeout(()=>{S.bal+=kind=='Deposit'?a:-a;S.hist.unshift({k:kind+' · M-Pesa',a,t:Date.now()});note(`${kind} of ${usd(a)} completed`);save();renderBal();closeSheet();toast(kind+' successful','ok')},1800)},1200)}
 function openHow(){sheet('How to Trade',`<p><b>Even/Odd</b>: pick whether the last digit of the next tick will be even or odd.</p><p><b>Matches/Differs</b>: tap a digit, then predict it will match or differ.</p><p><b>Over/Under</b>: tap a digit as the barrier, then predict the next digit lands above or below it.</p><p><b>Auto</b>: repeats your trade each tick, multiplies the stake after a loss, and stops at your target or stop loss.</p><p class="m">Each trade lasts one tick. This is a demo with virtual funds and a simulated price feed.</p>`)}
 function openRefer(){sheet('Refer & Earn',`<p class="m">Share your code with friends.</p><input id="rc" value="${S.ref}" readonly><button class="pri" onclick="try{navigator.clipboard.writeText('${S.ref}');toast('Code copied')}catch(e){toast('Select the code to copy it')}">Copy code</button>`)}
-function openAccount(){sheet('Account',`<label>Name</label><input value="${S.name}" onchange="S.name=this.value;save()"><div class="row"><span>Demo balance</span><b>${usd(S.bal)}</b></div><label>Theme</label><div class="seg">${['auto','light','dark'].map(t=>`<button class="${S.theme==t?'on':''}" onclick="S.theme='${t}';applyTheme();save();openAccount()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="row"><span>Sound</span><button class="dep" onclick="S.sound=!S.sound;save();openAccount()">${S.sound?'On':'Off'}</button></div><button class="pri" onclick="S.bal=10000;renderBal();save();closeSheet();toast('Balance reset to $10,000')">Reset demo balance</button>`)}
+function openAccount(){sheet('Account',`<label>Account</label><div class="seg">${['demo','real'].map(t=>`<button class="${S.acct==t?'on':''}" onclick="switchAcct('${t}')">${t=='demo'?'Demo':'Real'}</button>`).join('')}</div><label>Name</label><input value="${S.name}" onchange="S.name=this.value;save()"><div class="row"><span>${S.acct=='real'?'Real':'Demo'} balance</span><b>${usd(S.bal)}</b></div><div class="row"><span>${S.acct=='real'?'Demo':'Real'} balance</span><b>${usd(S.other.bal)}</b></div><label>Theme</label><div class="seg">${['auto','light','dark'].map(t=>`<button class="${S.theme==t?'on':''}" onclick="S.theme='${t}';applyTheme();save();openAccount()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="row"><span>Sound</span><button class="dep" onclick="S.sound=!S.sound;save();openAccount()">${S.sound?'On':'Off'}</button></div>${S.acct=='demo'?`<button class="pri" onclick="S.bal=10000;renderBal();save();closeSheet();toast('Balance reset to $10,000')">Reset demo balance</button>`:''}`)}
 function openChat(){const r=()=>chat.map(m=>`<div class="msg ${m.a?'ag':'me'}">${m.t}</div>`).join('');sheet('Customer Care',`<div id="cm" style="display:flex;flex-direction:column;gap:8px;min-height:160px">${r()}</div><div style="display:flex;gap:8px"><input id="ci" placeholder="Type your message…" onkeydown="if(event.key=='Enter')send()"><button class="dep" onclick="send()">Send</button></div>`);
  window.send=()=>{const i=$('#ci'),v=i.value.trim().replace(/</g,'&lt;');if(!v)return;chat.push({t:v});i.value='';$('#cm').innerHTML=r();setTimeout(()=>{chat.push({a:1,t:'Thanks. This is a demo chat, so no live agent is connected yet.'});if($('#cm'))$('#cm').innerHTML=r()},900)}}
-// real M-Pesa deposits through the Vercel functions in /api
-const UID=(()=>{try{let u=localStorage.getItem('tnnuid');if(!u){u=crypto.randomUUID();localStorage.setItem('tnnuid',u)}return u}catch(e){return 'guest'}})();
-async function claim(){const r=await fetch('/api/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:UID})});const c=await r.json();
- if(c.usd>0){S.bal+=c.usd;S.hist.unshift({k:'Deposit · M-Pesa',a:c.usd,t:Date.now()});note(`Deposit of ${usd(c.usd)} received`);save();renderBal();return true}return false}
-async function realDeposit(ph,a,st){const em=($('#em')||{}).value||'';
- if(!/^\S+@\S+\.\S+$/.test(em)){st.textContent='Enter a valid email address.';return}
- st.textContent='Sending STK push to your phone…';
- try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:ph,usd:a,email:em,user:UID})});const j=await r.json();
-  if(!r.ok){st.textContent=j.message||'Could not start the payment.';return}
-  st.textContent=(j.message||'Enter your M-Pesa PIN on your phone.')+' Waiting for confirmation…';
-  for(let i=0;i<40;i++){await new Promise(z=>setTimeout(z,3000));if(await claim()){closeSheet();toast('Deposit successful','ok');return}}
-  st.textContent='Still waiting. If you paid, your balance updates next time you open the app.'}
- catch(e){st.textContent='Network error. Please try again.'}}
+function switchAcct(t){if(t==S.acct)return;if(open.length||run||ai.on)return toast('Stop trading first','err');
+ const cur={bal:S.bal,closed:S.closed,hist:S.hist};S.bal=S.other.bal;S.closed=S.other.closed;S.hist=S.other.hist;S.other=cur;S.acct=t;save();renderBal();toast((t=='real'?'Real':'Demo')+' account active');openAccount()}
+// AI analyst: reads recent digits and can place trades for you within limits (demo account)
+let ai={on:false,pl:0,n:0,pend:0,max:20,tp:50,sl:50};
+function aiStats(){const n=digs.length,e=n/10,c=Array(10).fill(0);digs.forEach(d=>c[d]++);
+ const ev=digs.filter(d=>d%2==0).length,ov=digs.filter(d=>d>4).length,chi=c.reduce((a,x)=>a+(x-e)**2/e,0);
+ const par=digs.at(-1)%2;let sk=1;for(let i=n-2;i>=0&&digs[i]%2==par;i--)sk++;
+ const l=digs.slice(-30),ev30=l.filter(d=>d%2==0).length;return{n,ev,ov,chi,sk,par,ev30,l:l.length}}
+function aiView(){const s=aiStats(),pe=Math.round(100*s.ev/s.n),po=Math.round(100*s.ov/s.n),sk=s.chi>16.92,pick=s.ev30>15?'Even':'Odd';
+ return `<div class="row"><span>Even / Odd (last ${s.n} ticks)</span><b>${pe}% / ${100-pe}%</b></div><div class="row"><span>Over 4 / Under 5</span><b>${po}% / ${100-po}%</b></div><div class="row"><span>Current ${s.par?'odd':'even'} streak</span><b>${s.sk}</b></div><div class="row"><span>Randomness test (χ²)</span><b class="${sk?'dn':'up'}">${s.chi.toFixed(1)} · ${sk?'unusual skew':'looks random'}</b></div><div class="row"><span>AI pick (follows last 30 ticks)</span><b>${pick}</b></div><div class="row"><span>AI trading</span><b>${ai.on?`running · ${ai.n} trades · P/L ${ai.pl>=0?'+':'−'}${usd(Math.abs(ai.pl))}`:'off'}</b></div>`}
+function openAI(){sheet('AI Analyst',`<div id="aiv">${aiView()}</div><p class="m">Digits are random. A pattern in recent ticks does not make the next digit more likely, and every contract pays a little under fair odds, so expect a small loss over time. The AI can read the market and manage your limits, but it can’t predict ticks. Works on both accounts.</p><label>Max trades</label><input id="ax" type="number" value="${ai.max}"><label>Take profit $</label><input id="at" type="number" value="${ai.tp}"><label>Stop loss $</label><input id="as" type="number" value="${ai.sl}"><button class="pri" id="ab" onclick="aiToggle()">${ai.on?'Stop AI trading':'Start AI trading'}</button>`)}
+function aiToggle(){if(ai.on)return aiStop('Stopped manually');if(run)return toast('Stop Auto mode first');
+ ai={on:true,pl:0,n:0,pend:0,max:+$('#ax').value||20,tp:+$('#at').value||50,sl:+$('#as').value||50};toast('AI trading started');note(`AI trading started: ${usd(stake)} per trade`);$('#ab').textContent='Stop AI trading'}
+function aiStop(why){if(!ai.on)return;ai.on=false;toast('AI stopped · '+why,'ok');note(`AI stopped (${why}). ${ai.n} trades, P/L ${ai.pl>=0?'+':'−'}${usd(Math.abs(ai.pl))}`);const b=$('#ab');if(b)b.textContent='Start AI trading'}
+function aiStep(){if(ai.pend){const c=S.closed.find(x=>x.id==ai.pend);if(c){ai.pl+=c.pl;ai.n++;ai.pend=0;
+  if(ai.on){if(ai.pl>=ai.tp)aiStop('Take profit reached');else if(ai.pl<=-ai.sl)aiStop('Stop loss hit');else if(ai.n>=ai.max)aiStop('Max trades reached')}}}
+ if(ai.on&&!ai.pend&&!open.length&&!run){const s=aiStats();buy(s.ev30>15?'even':'odd',stake,sel,false);if(open.length)ai.pend=uid;else aiStop('Balance too low')}
+ const v=$('#aiv');if(v)v.innerHTML=aiView()}
 // init
 $('#mk').innerHTML=Object.entries(MKS).map(([k,v])=>`<option value="${k}" ${k==mk?'selected':''}>${v[0]}</option>`).join('');
-newMk();applyTheme();renderBal();renderChips();setTab('eo');dot();$('#px').textContent=pts.at(-1).toFixed(2);setInterval(tick,1000);claim().catch(()=>{});
+newMk();applyTheme();renderBal();renderChips();setTab('eo');dot();$('#px').textContent=pts.at(-1).toFixed(2);setInterval(tick,1000);
 </script></body></html>
