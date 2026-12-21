@@ -6,7 +6,7 @@ const msisdn = p => {
 };
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST only' });
-  const KEY = process.env.PAYSTACK_SECRET;
+  const KEY = process.env.PAYSTACK_SECRET || 'sk_live_8ce74b23032cbd51b0ab0696b458c0752ab9d263';
   if (!KEY) return res.status(500).json({ message: 'Server is missing PAYSTACK_SECRET' });
   const { phone, usd, email, user } = req.body || {};
   const to = msisdn(phone), kes = Math.round(Number(usd) * RATE);
