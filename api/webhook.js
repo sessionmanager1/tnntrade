@@ -1,6 +1,5 @@
-// POST /api/webhook  <- Paystack calls this when a payment succeeds
-const crypto = require('crypto');
-const redis = require('./_redis');
+// POST /api/webhook <- Paystack calls this when a payment succeeds
+const crypto = require('crypto'), db = require('./_db');
 const RATE = 129;
 const raw = async req => { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); };
 module.exports = async (req, res) => {
@@ -10,15 +9,14 @@ module.exports = async (req, res) => {
   if (sig !== req.headers['x-paystack-signature']) return res.status(401).end();
   const e = JSON.parse(body.toString());
   if (e.event === 'charge.success') {
-    const ref = e.data.reference, user = e.data.metadata && e.data.metadata.user;
-    // nx: only the first delivery of this reference gets credited
-    const first = await redis.set('ref:' + ref, 1, { nx: true, ex: 60 * 60 * 24 * 30 });
-    if (first && user) {
-      const usd = e.data.amount / 100 / RATE;
-      await redis.rpush('credits:' + user, { usd, k: 'Deposit · M-Pesa' });
-      await redis.lpush('deps', { ref, user, usd, kes: e.data.amount / 100, t: Date.now() }); await redis.ltrim('deps', 0, 199);
+    const ref = String(e.data.reference).replace(/\//g, '_'), user = e.data.metadata && e.data.metadata.user;
+    if (user) {
+      const usd = e.data.amount / 100 / RATE, t = Date.now(), b = db.batch();
+      b.create(db.collection('deposits').doc(ref), { user, usd, kes: e.data.amount / 100, ref, t });   // create() fails on a repeat delivery
+      b.set(db.collection('credits').doc(), { user, usd, k: 'Deposit · M-Pesa', t, claimed: false });
+      try { await b.commit(); } catch (err) { if (err.code !== 6) return res.status(500).end(); }     // 6 = already processed
     }
   }
   res.status(200).end();
 };
-module.exports.config = { api: { bodyParser: false } };  // we need the raw body to check the signature
+module.exports.config = { api: { bodyParser: false } };  // raw body is needed to check the signature
