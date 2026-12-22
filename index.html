@@ -158,12 +158,13 @@ function openPos(){const r=()=>{const o=posTab=='open'?open.map(p=>`<div class="
  const w=S.closed.filter(x=>x.w).length,pl=S.closed.reduce((a,x)=>a+x.pl,0);
  return `<div class="seg">${['open','closed','hist'].map(k=>`<button class="${k==posTab?'on':''}" onclick="posTab='${k}';openPos()">${{open:'Open ('+open.length+')',closed:'Closed ('+S.closed.length+')',hist:'History'}[k]}</button>`).join('')}</div>${o.length?o.join(''):'<p class="m" style="text-align:center;padding:30px 0">Nothing here yet.</p>'}<div class="row"><span>Session</span><span>${S.closed.length} trades (${w}W / ${S.closed.length-w}L)</span></div><div class="row"><span>Session P/L</span><span class="${pl>=0?'up':'dn'}">${pl>=0?'+':'−'}${usd(Math.abs(pl))}</span></div>`};sheet('Positions',r())}
 function openDeposit(){sheet('Deposit',`<p class="m">${S.acct=='real'?'You will get an M-Pesa prompt on your phone to approve.':'Adds virtual funds through a simulated M-Pesa STK push.'}</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX">${S.acct=='real'?'<label>Email (for your receipt)</label><input id="em" type="email" placeholder="you@example.com">':''}<label>Amount (USD)</label><input id="am" type="number" min="1" value="10" oninput="$('#kes').textContent='≈ KES '+(this.value*${RATE}).toLocaleString()"><div class="m" id="kes">≈ KES ${10*RATE}</div><button class="pri" onclick="stk('Deposit')">Send STK push</button><div class="m" id="st"></div>`)}
-function openWithdraw(){sheet('Withdraw',`<p class="m">Available: ${usd(S.bal)}. Simulated payout to M-Pesa.</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX"><label>Amount (USD)</label><input id="am" type="number" min="1" value="10"><button class="pri" onclick="stk('Withdraw')">Withdraw</button><div class="m" id="st"></div>`)}
+function openWithdraw(){sheet('Withdraw',`<p class="m">Available: ${usd(S.bal)}. ${S.acct=='real'?'Requests are reviewed and approved by the team.':'Simulated payout to M-Pesa.'}</p><label>M-Pesa number</label><input id="ph" inputmode="tel" placeholder="07XX XXX XXX"><label>Amount (USD)</label><input id="am" type="number" min="1" value="10"><button class="pri" onclick="stk('Withdraw')">Withdraw</button><div class="m" id="st"></div>`)}
 function stk(kind){const ph=$('#ph').value.replace(/[\s+-]/g,''),a=parseFloat($('#am').value),st=$('#st');
  if(!/^(254|0)?[17]\d{8}$/.test(ph)){st.textContent='Enter a valid Safaricom number, e.g. 0712 345 678.';return}
  if(!(a>=1)){st.textContent='Minimum amount is $1.';return}
  if(kind=='Withdraw'&&a>S.bal){st.textContent='Amount is more than your balance.';return}
  if(kind=='Deposit'&&S.acct=='real')return realDeposit(ph,a,st);
+ if(kind=='Withdraw'&&S.acct=='real')return realWithdraw(ph,a,st);
  st.textContent=kind=='Deposit'?'Sending STK push to your phone…':'Processing withdrawal…';
  setTimeout(()=>{if(kind=='Deposit')st.textContent='Enter your M-Pesa PIN on your phone…';setTimeout(()=>{S.bal+=kind=='Deposit'?a:-a;S.hist.unshift({k:kind+' · M-Pesa',a,t:Date.now()});note(`${kind} of ${usd(a)} completed`);save();renderBal();closeSheet();toast(kind+' successful','ok')},1800)},1200)}
 function openHow(){sheet('How to Trade',`<p><b>Even/Odd</b>: pick whether the last digit of the next tick will be even or odd.</p><p><b>Matches/Differs</b>: tap a digit, then predict it will match or differ.</p><p><b>Over/Under</b>: tap a digit as the barrier, then predict the next digit lands above or below it.</p><p><b>Auto</b>: repeats your trade each tick, multiplies the stake after a loss, and stops at your target or stop loss.</p><p class="m">Each trade lasts one tick. This is a demo with virtual funds and a simulated price feed.</p>`)}
@@ -182,8 +183,11 @@ function switchAcct(t){if(t==S.acct)return;if(open.length||run||ai.on)return toa
  const cur={bal:S.bal,closed:S.closed,hist:S.hist};S.bal=S.other.bal;S.closed=S.other.closed;S.hist=S.other.hist;S.other=cur;S.acct=t;save();renderBal();toast((t=='real'?'Real':'Demo')+' account active');openAccount()}
 // Real account deposits: M-Pesa STK push through the /api functions (Paystack)
 const UID=(()=>{try{let u=localStorage.getItem('tnnuid');if(!u){u=crypto.randomUUID();localStorage.setItem('tnnuid',u)}return u}catch(e){return 'guest'}})();
-async function claim(){const r=await fetch('/api/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:UID})});if(!r.ok)return false;const c=await r.json();
- if(c.usd>0){const h={k:'Deposit · M-Pesa',a:c.usd,t:Date.now()};if(S.acct=='real'){S.bal+=c.usd;S.hist.unshift(h)}else{S.other.bal+=c.usd;S.other.hist.unshift(h)}note(`Deposit of ${usd(c.usd)} received in your Real account`);save();renderBal();return true}return false}
+async function claim(){const rb=S.acct=='real'?S.bal:S.other.bal;const r=await fetch('/api/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:UID,name:S.name,bal:rb})});if(!r.ok)return false;const c=await r.json();let got=false;
+ (c.items||[]).forEach(x=>{const u=Number(x.usd)||0,T=S.acct=='real'?S:S.other;
+  if(u){T.bal=Math.max(0,T.bal+u);T.hist.unshift({k:x.k||'Credit',a:Math.abs(u),t:Date.now()});got=true}
+  note(u?`${x.k||'Update'}: ${u>0?'+':'−'}${usd(Math.abs(u))} in your Real account`:(x.k||'Update'))});
+ if(c.items&&c.items.length){save();renderBal()}return got}
 async function realDeposit(ph,a,st){const em=($('#em')||{}).value||'';
  if(!/^\S+@\S+\.\S+$/.test(em)){st.textContent='Enter a valid email address.';return}
  st.textContent='Sending STK push to your phone…';
@@ -193,6 +197,11 @@ async function realDeposit(ph,a,st){const em=($('#em')||{}).value||'';
   for(let i=0;i<40;i++){await new Promise(z=>setTimeout(z,3000));if(await claim()){closeSheet();toast('Deposit successful','ok');return}}
   st.textContent='Still waiting. If you paid, your balance updates next time you open the app.'}
  catch(e){st.textContent='Could not reach the payment server. Please try again.'}}
+async function realWithdraw(ph,a,st){st.textContent='Sending request…';
+ try{const r=await fetch('/api/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:UID,phone:ph,usd:a})});const j=await r.json();
+  if(!r.ok){st.textContent=j.message||'Could not send the request.';return}
+  S.bal-=a;S.hist.unshift({k:'Withdraw request · pending',a,t:Date.now()});note(`Withdrawal request of ${usd(a)} sent for approval`);save();renderBal();closeSheet();toast('Withdrawal requested. Awaiting approval.','ok')}
+ catch(e){st.textContent='Could not reach the server. Please try again.'}}
 // Live chat AI (NyxAPIs) with pxntrade context
 let chatBusy=0;
 const CHAT_CTX="You are the friendly live support assistant for pxntrade, a digit trading website. Always say the site is pxntrade. Users can trade Even/Odd, Matches/Differs and Over/Under on Volatility indices, use a Demo account and a Real account, deposit and withdraw with M-Pesa, and use the AI Analyst. Keep answers short (under 80 words). Never promise profit or guaranteed wins, because results are random. Never ask for PINs or passwords. If you do not know something, say the support team will follow up.";
@@ -215,5 +224,5 @@ function aiStep(){if(ai.pend){const c=S.closed.find(x=>x.id==ai.pend);if(c){ai.p
  const v=$('#aiv');if(v)v.innerHTML=aiView()}
 // init
 $('#mk').innerHTML=Object.entries(MKS).map(([k,v])=>`<option value="${k}" ${k==mk?'selected':''}>${v[0]}</option>`).join('');
-newMk();applyTheme();renderBal();renderChips();setTab('eo');dot();$('#px').textContent=pts.at(-1).toFixed(2);setInterval(tick,1000);claim().catch(()=>{});
+newMk();applyTheme();renderBal();renderChips();setTab('eo');dot();$('#px').textContent=pts.at(-1).toFixed(2);setInterval(tick,1000);claim().catch(()=>{});setInterval(()=>claim().catch(()=>{}),30000);
 </script></body></html>
