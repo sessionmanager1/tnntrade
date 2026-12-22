@@ -63,6 +63,13 @@ nav.bar div{display:flex;width:100%;max-width:480px}nav.bar button{flex:1;paddin
 .ab{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}.ab input{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:13px;font-size:16px;color:var(--fg)}
 .lg2{font-size:32px;font-weight:700;text-align:center;margin-bottom:10px}.lg2 b{color:var(--acc)}.gbtn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;font-weight:600}
 .or{text-align:center;color:var(--mut);font-size:13px}.pri.alt{background:var(--chip);color:var(--fg)}.lnk{color:var(--acc);padding:6px}
+/* keep the header inside narrow phone screens so nothing overflows sideways */
+html{overflow-x:hidden}
+header{gap:4px}
+.ic{width:34px;height:34px}
+.bal{white-space:nowrap;font-size:14px;padding:7px 10px;min-width:0}
+.dep{white-space:nowrap;font-size:14px;padding:8px 11px}
+@media(max-width:420px){.logo b{display:none}}
 </style></head><body><div id="app">
 <header><button class="ic" onclick="openMenu()" aria-label="Menu">☰</button><span class="logo">TNN<b>trade</b></span>
 <button class="bal" onclick="openAccount()" id="bal">$0.00</button>
