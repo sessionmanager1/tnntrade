@@ -8,7 +8,16 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST only' });
   const KEY = process.env.PAYSTACK_SECRET;
   if (!KEY) return res.status(500).json({ message: 'Server is missing PAYSTACK_SECRET' });
-  const me = await require('./_user')(req);
+  let me;
+  try { me = await require('./_user')(req); }
+  catch (e) {
+    console.error(e.name, e.code);   // never print the message: it can contain part of the key
+    const why = !process.env.FIREBASE_SERVICE_ACCOUNT ? 'Server is missing FIREBASE_SERVICE_ACCOUNT'
+      : e instanceof SyntaxError ? 'FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole key file again'
+      : e.code === 'MODULE_NOT_FOUND' ? 'Server is missing the firebase-admin package'
+      : 'Firebase rejected FIREBASE_SERVICE_ACCOUNT. Generate a new key';
+    return res.status(500).json({ message: why });
+  }
   if (!me) return res.status(401).json({ message: 'Please sign in again' });
   const { phone, usd } = req.body || {}, email = me.email, user = me.uid;
   const to = msisdn(phone), kes = Math.round(Number(usd) * RATE);
