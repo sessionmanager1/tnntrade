@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>pxntrade admin</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#0b0b0f;--mut:#6c6c70;--line:#d9d9de;--acc:#007aff;--up:#248a3d;--dn:#d70015;--chip:#e9e9ee;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--up:#30d158;--dn:#ff453a;--chip:#2c2c2e;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:12px}h1{font-size:22px;margin:8px 0}h2{font-size:15px;color:var(--mut);margin:20px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.c{background:var(--card);border-radius:14px;padding:12px;margin:8px 0}input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:10px;font:inherit;margin:4px 0}
+button{border:0;border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;background:var(--acc);color:#fff;cursor:pointer}button.g{background:var(--chip);color:var(--fg)}button.r{background:var(--dn)}button.ok{background:var(--up)}
+.r2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.r2 input{flex:1;min-width:90px}.m{color:var(--mut);font-size:13px}.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+#t{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:14px;display:none;z-index:5}
+</style></head><body><main>
+<div id="lg"><h1>Admin sign in</h1><div class="c"><input id="E" type="email" placeholder="Email" autocomplete="username"><input id="P" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button onclick="login()" style="width:100%;margin-top:6px">Sign in</button><div class="m" id="msg" style="margin-top:8px"></div></div></div>
+<div id="ad" style="display:none"><div class="r2" style="justify-content:space-between"><h1>pxntrade admin</h1><span><button class="g" onclick="load()">Refresh</button> <button class="g" onclick="out()">Sign out</button></span></div><div id="out"></div></div>
+</main><div id="t"></div>
+<script>
+let T=sessionStorage.getItem('adm')||'',D={};const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),usd=n=>'$'+(Number(n)||0).toFixed(2),tm=t=>t?new Date(Number(t)).toLocaleString():'';
+function toast(m){const e=$('#t');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',2600)}
+function show(){$('#lg').style.display=T?'none':'block';$('#ad').style.display=T?'block':'none'}
+async function api(p,b){const r=await fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(r.status==401&&T)out();return{ok:r.ok,j}}
+async function login(){const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#E').value,password:$('#P').value})});const j=await r.json().catch(()=>({}));
+ if(!r.ok){$('#msg').textContent=j.message||'Could not sign in';return}T=j.token;sessionStorage.setItem('adm',T);$('#P').value='';show();load()}
+function out(){T='';sessionStorage.removeItem('adm');show()}
+async function load(){const{ok,j}=await api('/api/admin/data');if(ok){D=j;render()}}
+function render(){const wp=(D.wds||[]).filter(w=>w.status=='pending');
+ $('#out').innerHTML=`<h2>Withdrawals waiting (${wp.length})</h2>${wp.map(w=>`<div class="c"><div class="row"><b>${usd(w.usd)}</b><span>${esc(w.phone)}</span></div><div class="m">Player ${esc(String(w.user).slice(0,8))} · ${tm(w.t)}</div><div class="r2" style="margin-top:8px"><button class="ok" data-a="approve" data-id="${esc(w.id)}">Approve</button><button class="r" data-a="reject" data-id="${esc(w.id)}">Reject and refund</button></div></div>`).join('')||'<div class="c m">Nothing waiting.</div>'}
+ <p class="m">Approve means you have paid the player yourself (M-Pesa or Paystack). It does not send money.</p>
+ <h2>Players (${(D.users||[]).length})</h2><p class="m">Balances are what each player’s browser last reported. Changes reach the player within about 30 seconds.</p>${(D.users||[]).map(u=>`<div class="c"><div class="row"><b>${esc(u.name)}</b><span>${usd(u.bal)}</span></div><div class="m">${esc(String(u.id).slice(0,8))} · seen ${tm(u.seen)}</div><div class="r2" style="margin-top:8px"><input id="i_${esc(u.id)}" type="number" step="0.01" placeholder="Amount $"><button data-a="add" data-u="${esc(u.id)}">Add</button><button class="g" data-a="sub" data-u="${esc(u.id)}">Remove</button><button class="g" data-a="set" data-u="${esc(u.id)}">Set to</button></div></div>`).join('')||'<div class="c m">No players yet.</div>'}
+ <h2>Recent deposits</h2><div class="c">${(D.deps||[]).map(d=>`<div class="row"><span>${esc(String(d.user).slice(0,8))} · ${tm(d.t)}</span><b>${usd(d.usd)}</b></div>`).join('')||'<span class="m">None yet.</span>'}</div>
+ <h2>Admin log</h2><div class="c">${(D.audit||[]).map(a=>`<div class="row"><span>${esc(a.m)}</span><span class="m">${tm(a.t)}</span></div>`).join('')||'<span class="m">Empty.</span>'}</div>`}
+$('#out').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,u=b.dataset.u,id=b.dataset.id;let body;
+ if(a=='approve'||a=='reject')body={action:a,id};
+ else{const v=parseFloat(($('#i_'+u)||{}).value);if(!isFinite(v)||(a!='set'&&v<=0)){return toast('Enter an amount first')}
+  let d=a=='add'?v:a=='sub'?-v:v-(Number((D.users.find(x=>x.id==u)||{}).bal)||0);if(!d)return toast('No change');body={action:'adjust',user:u,usd:+d.toFixed(2)}}
+ b.disabled=true;const{ok,j}=await api('/api/admin/act',body);toast(ok?'Done':(j.message||'Failed'));load()});
+show();if(T)load();
+</script></body></html>
